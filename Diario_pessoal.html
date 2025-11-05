@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Diário Visual</title>
+  <link rel="icon" href="https://firebasestorage.googleapis.com/v0/b/filmes-series-5471a.appspot.com/o/imagens%2Fmeu_logo.ico?alt=media&token=67a995ff-56d7-4863-8954-28713fa952bb" type="image/x-icon">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-storage-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-firestore-compat.js"></script>
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    .loader {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #3498db;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .preview-thumbnail {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      border: 1px solid #ddd;
+    }
+
+    .preview-thumbnail img,
+    .preview-thumbnail video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .preview-remove-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(0, 0, 0, 0.6);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      z-index: 50;
+      backdrop-filter: blur(4px);
+      padding: 1rem 1rem env(safe-area-inset-bottom, 1rem);
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 1rem;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 1rem 1.5rem 0.5rem;
+      border-bottom: 1px solid #eee;
+      flex-shrink: 0;
+    }
+
+    .modal-body {
+      padding: 0.5rem 1.5rem;
+      overflow-y: auto;
+      flex: 1;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: env(safe-area-inset-bottom, 2rem);
+      @apply space-y-4;
+    }
+
+    .modal-footer {
+      padding: 1rem 1.5rem;
+      border-top: 11px solid #eeeeee00;
+      flex-shrink: 0;
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom, 1rem));
+    }
+
+    @media (min-width: 640px) {
+      .modal-overlay {
+        align-items: center;
+        padding: 1rem;
+      }
+      .modal-content {
+        border-radius: 1rem;
+        max-height: 90vh;
+      }
+    }
+
+    input, textarea, select {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    #lock-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #121828;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      z-index: 9999;
+      padding-top: 60px;
+    }
+
+    #lock-logo {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s;
+    }
+
+    #lock-logo:hover {
+      transform: scale(1.05);
+    }
+
+    #lock-screen-clock {
+      font-size: 2.2em;
+      font-weight: 600;
+      color: #f8f8f2;
+      margin-bottom: 30px;
+      letter-spacing: 1px;
+    }
+
+    .login-box {
+      background-color: white;
+      padding: 32px 28px;
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+      width: 320px;
+      max-width: 90%;
+    }
+
+    .login-box h2 {
+      margin: 0 0 24px 0;
+      color: #333;
+      font-weight: 600;
+      font-size: 1.4em;
+    }
+
+    .login-box input {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      margin-bottom: 16px;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-size: 2.2em;
+      text-align: center;
+      letter-spacing: 8px;
+      font-weight: bold;
+      color: #333;
+    }
+
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear,
+    input[type="password"]::-webkit-password-reveal,
+    input[type="password"]::--webkit-password-reveal-button,
+    input[type="password"]::-webkit-reveal {
+      display: none !important;
+    }
+
+    .login-box button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #007bff, #0056b3);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1.1em;
+      font-weight: bold;
+      transition: background 0.3s;
+    }
+
+    .login-box button:hover {
+      background: linear-gradient(135deg, #0056b3, #003d80);
+    }
+
+    .login-box #error-message {
+      color: #e74c3c;
+      margin-top: 12px;
+      font-size: 0.9em;
+    }
+
+    .hidden { display: none !important; }
+
+    #media-preview-grid:empty + #selecionar-midia-btn {
+      margin-top: 10px !important;
+    }
+
+    #media-preview-grid:not(:empty) + #selecionar-midia-btn {
+      margin-top: 8px;
+    }
+
+    .animate-pulse {
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    #use-exif-date-btn {
+      background: #10b981;
+      color: white;
+      font-size: 0.8rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 0.5rem;
+      margin-top: 0.5rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.2s;
+    }
+    #use-exif-date-btn:hover {
+      background: #059669;
+    }
+
+    #data-evento-input.has-exif-date {
+      border-color: #10b981;
+      background-color: #f0fdf4;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+  <!-- TELA DE BLOQUEIO -->
+  <div id="lock-screen">
+    <img id="lock-logo"  
+         src="https://firebasestorage.googleapis.com/v0/b/filmes-series-5471a.appspot.com/o/imagens%2Fmeu_logo.ico?alt=media&token=67a995ff-56d7-4863-8954-28713fa952bb"  
+         alt="Logo">
+    <div id="lock-screen-clock">--:--:--</div>
+
+    <div class="login-box">
+      <h2>Digite sua senha</h2>
+      <form id="lock-form">
+        <input type="password" id="lock-password" placeholder="••••••" inputmode="numeric" maxlength="6" autocomplete="off">
+        <button type="submit">Desbloquear</button>
+        <p id="error-message" class="hidden">Senha incorreta.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="bg-white shadow-sm">
+    <div class="max-w-4xl mx-auto p-4 flex justify-between items-center">
+      <h1 class="text-xl font-bold text-blue-600">Diário Visual</h1>
+      <div id="auth-container">
+        <div id="user-info" class="hidden flex items-center gap-2">
+          <img id="user-photo" class="w-8 h-8 rounded-full" alt="Foto">
+          <span id="user-name" class="text-sm font-medium"></span>
+          <button id="logout-btn" class="text-xs bg-red-500 text-white py-1 px-2 rounded hover:bg-red-600">Sair</button>
+        </div>
+        <button id="login-btn" class="bg-blue-600 text-white text-sm font-bold py-2 px-4 rounded-lg hover:bg-blue-700">Login com Google</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main id="app-content" class="max-w-4xl mx-auto p-4 hidden">
+    <section class="mb-8 text-center">
+      <button id="open-upload-modal-btn"
+        class="w-full max-w-xs mx-auto bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow hover:bg-blue-700 transition">
+        Novo Evento +
+      </button>
+    </section>
+
+    <section id="feed-section">
+      <h2 class="text-xl font-semibold mb-4 border-b pb-2">Minhas Memórias</h2>
+      <div id="feed-container" class="space-y-6">
+        <div id="feed-loader" class="loader"></div>
+      </div>
+      <p id="feed-vazio" class="hidden text-center text-gray-500 py-10">Seu diário está vazio. Comece postando um evento!</p>
+    </section>
+  </main>
+
+  <!-- MODAL DE UPLOAD -->
+  <div id="upload-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header flex justify-between items-center">
+        <h3 class="text-lg font-bold">Novo Evento</h3>
+        <button id="cancel-upload-btn" class="text-2xl text-gray-500 hover:text-gray-800">×</button>
+      </div>
+
+      <div class="modal-body space-y-4">
+        <div id="upload-progress-container" class="hidden mt-3 text-center">
+          <div id="upload-status" class="text-sm font-medium text-blue-600">Enviando...</div>
+          <div id="upload-progress-bar-container" class="mt-2 w-full bg-gray-200 rounded-full h-2 hidden">
+            <div id="upload-progress-bar" class="bg-blue-600 h-2 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-600 mt-1">
+            <span></span>
+            <span id="upload-percentage">0%</span>
+          </div>
+        </div>
+
+        <form id="upload-form" onsubmit="return false;" autocomplete="off">
+          <input type="file" id="midia-input" class="hidden" accept="image/*,video/*" multiple>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Humor</label>
+            <select id="humor-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-base">
+              <option value="">Selecione um humor...</option>
+              <option value="Feliz">Feliz</option>
+              <option value="Relaxado">Relaxado</option>
+              <option value="Produtivo">Produtivo</option>
+              <option value="Pensativo">Pensativo</option>
+              <option value="Triste">Triste</option>
+              <option value="Irritado">Irritado</option>
+              <option value="Cansado">Cansado</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Descrição (opcional)</label>
+            <textarea id="texto-input" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-base resize-none"
+              placeholder="O que aconteceu neste dia..." autocomplete="off"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Data e Hora do Evento</label>
+            <input type="datetime-local" id="data-evento-input" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-base" autocomplete="off">
+            <div id="exif-date-container" class="hidden mt-2 text-center">
+              <button id="use-exif-date-btn" type="button" class="text-xs">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3v-6"></path>
+                </svg>
+                Usar data da foto
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div id="media-preview-grid" class="flex flex-wrap gap-2"></div>
+            <button id="selecionar-midia-btn" type="button" class="w-full bg-gray-100 text-gray-700 font-medium py-2.5 px-4 rounded-lg border border-gray-300 flex items-center justify-center gap-2 text-sm hover:bg-gray-200 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.414a4 4 0 00-5.656-5.656l-6.415 6.415a6 6 0 108.486 8.486L20.5 13">
+                </path>
+              </svg>
+              Anexar Mídias (opcional)
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button id="postar-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-sm" disabled>
+          Salvar Evento
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE EDIÇÃO -->
+  <div id="edit-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header flex justify-between items-center">
+        <h3 class="text-lg font-bold">Editar Evento</h3>
+        <button id="cancel-edit-btn" class="text-2xl text-gray-500 hover:text-gray-800">×</button>
+      </div>
+      <div class="modal-body space-y-4">
+        <form id="edit-form" onsubmit="return false;" autocomplete="off">
+          <input type="hidden" id="edit-post-id">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Data e Hora do Evento</label>
+            <input type="datetime-local" id="edit-data-evento-input" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-base" autocomplete="off">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Humor</label>
+            <select id="edit-humor-select" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-base">
+              <option value="">Selecione um humor...</option>
+              <option value="Feliz">Feliz</option>
+              <option value="Relaxado">Relaxado</option>
+              <option value="Produtivo">Produtivo</option>
+              <option value="Pensativo">Pensativo</option>
+              <option value="Triste">Triste</option>
+              <option value="Irritado">Irritado</option>
+              <option value="Cansado">Cansado</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+            <textarea id="edit-texto-input" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-base" autocomplete="off"></textarea>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Mídias (x para remover)</label>
+            <div id="edit-media-preview-grid" class="flex flex-wrap gap-2"></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer flex gap-2">
+        <p id="edit-error-message" class="w-full text-red-500 text-sm mb-2 text-center hidden"></p>
+        <button id="delete-post-btn" class="flex-1 bg-red-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-red-700 text-sm">
+          Excluir
+        </button>
+        <button id="save-edit-btn" class="flex-1 bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 text-sm">
+          Salvar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =================================================================
+    // CONFIGURAÇÃO DO FIREBASE
+    // =================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyBxzGJm_rGrrXHlpyp1xFgEKJqw6d0S0_Q",
+      authDomain: "interface-homem-maquina-1b68d.firebaseapp.com",
+      projectId: "interface-homem-maquina-1b68d",
+      storageBucket: "interface-homem-maquina-1b68d.firebasestorage.app",
+      messagingSenderId: "930879880905",
+      appId: "1:930879880905:web:42511d656bdf9d14799718"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // =================================================================
+    // ELEMENTOS DOM
+    // =================================================================
+    const lockScreen = document.getElementById('lock-screen');
+    const lockForm = document.getElementById('lock-form');
+    const lockPassword = document.getElementById('lock-password');
+    const errorMessage = document.getElementById('error-message');
+    const clockLockScreen = document.getElementById('lock-screen-clock');
+
+    const loginBtn = document.getElementById('login-btn');
+    const logoutBtn = document.getElementById('logout-btn');
+    const userInfo = document.getElementById('user-info');
+    const userPhoto = document.getElementById('user-photo');
+    const userName = document.getElementById('user-name');
+    const appContent = document.getElementById('app-content');
+
+    const openUploadModalBtn = document.getElementById('open-upload-modal-btn');
+    const uploadModal = document.getElementById('upload-modal');
+    const cancelUploadBtn = document.getElementById('cancel-upload-btn');
+    const midiaInput = document.getElementById('midia-input');
+    const mediaPreviewGrid = document.getElementById('media-preview-grid');
+    const dataEventoInput = document.getElementById('data-evento-input');
+    const exifDateContainer = document.getElementById('exif-date-container');
+    const useExifDateBtn = document.getElementById('use-exif-date-btn');
+    const humorSelect = document.getElementById('humor-select');
+    const textoInput = document.getElementById('texto-input');
+    
+    const postarBtn = document.getElementById('postar-btn');
+    const uploadProgressContainer = document.getElementById('upload-progress-container');
+
+    const feedContainer = document.getElementById('feed-container');
+    const feedLoader = document.getElementById('feed-loader');
+    const feedVazio = document.getElementById('feed-vazio');
+
+    const editModal = document.getElementById('edit-modal');
+    const editPostId = document.getElementById('edit-post-id');
+    const editDataEventoInput = document.getElementById('edit-data-evento-input');
+    const editHumorSelect = document.getElementById('edit-humor-select');
+    const editTextoInput = document.getElementById('edit-texto-input');
+    const cancelEditBtn = document.getElementById('cancel-edit-btn');
+    const saveEditBtn = document.getElementById('save-edit-btn');
+    const editMediaPreviewGrid = document.getElementById('edit-media-preview-grid');
+    const deletePostBtn = document.getElementById('delete-post-btn');
+    const editErrorMessage = document.getElementById('edit-error-message');
+
+    let arquivosParaUpload = [];
+    let exifDateValue = null;
+
+    // =================================================================
+    // RELÓGIO DO LOCK
+    // =================================================================
+    const updateClock = () => {
+      clockLockScreen.textContent = new Date().toLocaleString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // =================================================================
+    // SENHA DO BLOQUEIO
+    // =================================================================
+    const SENHA_CORRETA = "859152";
+
+    lockForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const senha = lockPassword.value;
+
+      if (senha === SENHA_CORRETA) {
+        lockScreen.classList.add('hidden');
+        lockPassword.value = '';
+        errorMessage.classList.add('hidden');
+      } else {
+        errorMessage.classList.remove('hidden');
+        lockPassword.value = '';
+      }
+    });
+
+    lockPassword.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
+    });
+
+    // =================================================================
+    // AUTENTICAÇÃO COM GOOGLE
+    // =================================================================
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        userInfo.classList.remove('hidden');
+        userPhoto.src = user.photoURL || 'https://via.placeholder.com/32';
+        userName.textContent = user.displayName?.split(' ')[0] || 'Usuário';
+        loginBtn.classList.add('hidden');
+        appContent.classList.remove('hidden');
+        carregarFeed(user.uid);
+      } else {
+        userInfo.classList.add('hidden');
+        loginBtn.classList.remove('hidden');
+        appContent.classList.add('hidden');
+      }
+    });
+
+    loginBtn.addEventListener('click', () => {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider);
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      auth.signOut().then(() => {
+        location.reload();
+      });
+    });
+
+    // =================================================================
+    // MODAL UPLOAD
+    // =================================================================
+    openUploadModalBtn.addEventListener('click', () => {
+      resetarFormulario();
+      uploadModal.classList.remove('hidden');
+      setTimeout(() => humorSelect.focus(), 50);
+    });
+
+    cancelUploadBtn.addEventListener('click', () => {
+      uploadModal.classList.add('hidden');
+      resetarFormulario();
+    });
+
+    document.getElementById('selecionar-midia-btn').addEventListener('click', () => midiaInput.click());
+
+    midiaInput.addEventListener('change', (e) => {
+      const files = [...e.target.files];
+      let hasImage = false;
+
+      files.forEach(file => {
+        arquivosParaUpload.push(file);
+        criarMiniaturaPreview(file);
+
+        if (file.type.startsWith('image/') && !hasImage) {
+          lerDataDoArquivo(file);
+          hasImage = true;
+        }
+      });
+      midiaInput.value = '';
+      atualizarEstadoBotaoPostar();
+    });
+
+    function lerDataDoArquivo(file) {
+      EXIF.getData(file, function() {
+        const exifData = EXIF.getAllTags(this);
+        const dateTimeOriginal = exifData.DateTimeOriginal;
+
+        let finalDate;
+
+        if (dateTimeOriginal) {
+          const [datePart, timePart] = dateTimeOriginal.split(' ');
+          const [year, month, day] = datePart.split(':').map(Number);
+          const [hour, minute] = timePart.split(':').map(Number);
+          finalDate = new Date(year, month - 1, day, hour, minute);
+        } else {
+          const lastModified = file.lastModified;
+          if (lastModified) {
+            finalDate = new Date(lastModified);
+          }
+        }
+
+        if (!finalDate || isNaN(finalDate.getTime())) return;
+
+        const year = finalDate.getFullYear();
+        const month = String(finalDate.getMonth() + 1).padStart(2, '0');
+        const day = String(finalDate.getDate()).padStart(2, '0');
+        const hour = String(finalDate.getHours()).padStart(2, '0');
+        const minute = String(finalDate.getMinutes()).padStart(2, '0');
+
+        exifDateValue = `${year}-${month}-${day}T${hour}:${minute}`;
+
+        const displayDate = `${day}/${month}/${year} às ${hour}:${minute}`;
+        exifDateContainer.classList.remove('hidden');
+        useExifDateBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3v-6"></path>
+          </svg>
+          Usar data da foto: ${displayDate}
+        `;
+      });
+    }
+
+    useExifDateBtn.addEventListener('click', () => {
+      if (exifDateValue) {
+        dataEventoInput.value = exifDateValue;
+        dataEventoInput.classList.add('has-exif-date');
+        exifDateContainer.classList.add('hidden');
+        setTimeout(() => dataEventoInput.classList.remove('has-exif-date'), 3000);
+        atualizarEstadoBotaoPostar();
+      }
+    });
+
+    dataEventoInput.addEventListener('change', atualizarEstadoBotaoPostar);
+    textoInput.addEventListener('input', atualizarEstadoBotaoPostar);
+    humorSelect.addEventListener('change', atualizarEstadoBotaoPostar);
+
+    function atualizarEstadoBotaoPostar() {
+      const temHumor = humorSelect.value.trim() !== '';
+      const temData = dataEventoInput.value.trim() !== '';
+      const temTexto = textoInput.value.trim() !== '';
+      const temMidia = arquivosParaUpload.length > 0;
+      postarBtn.disabled = !(temHumor && temData && (temTexto || temMidia));
+    }
+
+    function criarMiniaturaPreview(file) {
+      const fileId = `file-${Date.now()}-${Math.random()}`;
+      const reader = new FileReader();
+      const div = document.createElement('div');
+      div.className = 'preview-thumbnail';
+      div.id = fileId;
+
+      reader.onload = (e) => {
+        const media = file.type.startsWith('image/') ? document.createElement('img') : document.createElement('video');
+        media.src = e.target.result;
+        if (media.tagName === 'VIDEO') media.muted = true;
+        div.appendChild(media);
+      };
+
+      const btn = document.createElement('button');
+      btn.className = 'preview-remove-btn';
+      btn.innerHTML = '×';
+      btn.onclick = () => {
+        div.remove();
+        arquivosParaUpload = arquivosParaUpload.filter(f => f !== file);
+        atualizarEstadoBotaoPostar();
+      };
+
+      div.appendChild(btn);
+      mediaPreviewGrid.appendChild(div);
+      reader.readAsDataURL(file);
+    }
+
+    postarBtn.addEventListener('click', async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+
+      const temTexto = textoInput.value.trim() !== '';
+      const temMidia = arquivosParaUpload.length > 0;
+
+      if (!dataEventoInput.value || (!temTexto && !temMidia)) {
+        await Swal.fire({
+          icon: 'warning',
+          title: 'Campos obrigatórios',
+          text: 'Preencha a data e adicione texto ou mídia.',
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#3b82f6'
+        });
+        return;
+      }
+
+      postarBtn.disabled = true;
+      postarBtn.textContent = 'Enviando...';
+      uploadProgressContainer.classList.remove('hidden');
+
+      const statusText = document.getElementById('upload-status');
+      const progressBarContainer = document.getElementById('upload-progress-bar-container');
+      const progressBar = document.getElementById('upload-progress-bar');
+      const percentageText = document.getElementById('upload-percentage');
+
+      try {
+        const mediaArray = [];
+
+        if (temMidia) {
+          progressBarContainer.classList.remove('hidden');
+          statusText.textContent = 'Preparando upload...';
+          percentageText.textContent = '0%';
+          progressBar.style.width = '0%';
+
+          let totalBytes = 0;
+          let bytesTransferredSoFar = 0;
+          arquivosParaUpload.forEach(f => totalBytes += f.size);
+
+          for (let i = 0; i < arquivosParaUpload.length; i++) {
+            const file = arquivosParaUpload[i];
+            const fileName = file.name.length > 25 ? file.name.substring(0, 22) + '...' : file.name;
+            statusText.textContent = `Enviando: ${fileName} (${i + 1}/${arquivosParaUpload.length})`;
+
+            const path = `fotos/${user.uid}/${Date.now()}-${file.name}`;
+            const ref = storage.ref(path);
+            const uploadTask = ref.put(file);
+
+            await new Promise((resolve, reject) => {
+              uploadTask.on('state_changed',
+                (snapshot) => {
+                  const overallProgress = ((bytesTransferredSoFar + snapshot.bytesTransferred) / totalBytes) * 100;
+                  progressBar.style.width = `${overallProgress}%`;
+                  percentageText.textContent = `${Math.round(overallProgress)}%`;
+                },
+                reject,
+                async () => {
+                  bytesTransferredSoFar += file.size;
+                  const url = await uploadTask.snapshot.ref.getDownloadURL();
+                  mediaArray.push({ url, path, tipo: file.type.startsWith('image/') ? 'imagem' : 'video' });
+                  resolve();
+                }
+              );
+            });
+          }
+        } else {
+          progressBarContainer.classList.add('hidden');
+          percentageText.textContent = '';
+          statusText.textContent = 'Postando...';
+          statusText.classList.add('animate-pulse');
+        }
+
+        await db.collection("posts").add({
+          uid: user.uid,
+          media: mediaArray,
+          humor: humorSelect.value,
+          descricao: textoInput.value.trim(),
+          dataEvento: dataEventoInput.value,
+          dataCadastro: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        uploadModal.classList.add('hidden');
+        resetarFormulario();
+        carregarFeed(user.uid);
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Sucesso!',
+          text: 'Seu evento foi salvo com sucesso.',
+          timer: 2000,
+          showConfirmButton: false
+        });
+
+      } catch (error) {
+        console.error(error);
+        await Swal.fire({
+          icon: 'error',
+          title: 'Erro ao postar',
+          text: error.message,
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#ef4444'
+        });
+      } finally {
+        postarBtn.disabled = false;
+        postarBtn.textContent = 'Salvar Evento';
+        uploadProgressContainer.classList.add('hidden');
+        statusText.classList.remove('animate-pulse');
+      }
+    });
+
+    function resetarFormulario() {
+      postarBtn.disabled = true;
+      postarBtn.textContent = 'Salvar Evento';
+      uploadProgressContainer.classList.add('hidden');
+      mediaPreviewGrid.innerHTML = '';
+      textoInput.value = '';
+      midiaInput.value = '';
+      const agora = new Date();
+
+      const year = agora.getFullYear();
+      const month = String(agora.getMonth() + 1).padStart(2, '0');
+      const day = String(agora.getDate()).padStart(2, '0');
+      const hour = String(agora.getHours()).padStart(2, '0');
+      const minute = String(agora.getMinutes()).padStart(2, '0');
+      const dataLocalFormatada = `${year}-${month}-${day}T${hour}:${minute}`;
+
+      dataEventoInput.value = dataLocalFormatada;
+      dataEventoInput.classList.remove('has-exif-date');
+      exifDateContainer.classList.add('hidden');
+      exifDateValue = null;
+      humorSelect.value = '';
+      arquivosParaUpload = [];
+      atualizarEstadoBotaoPostar();
+    }
+
+    // =================================================================
+    // FEED, EDIÇÃO E EXCLUSÃO
+    // =================================================================
+    async function carregarFeed(uid) {
+      feedLoader.classList.remove('hidden');
+      feedVazio.classList.add('hidden');
+      feedContainer.innerHTML = '';
+      feedContainer.appendChild(feedLoader);
+
+      try {
+        const snapshot = await db.collection("posts")
+          .where("uid", "==", uid)
+          .orderBy("dataEvento", "desc")
+          .get();
+
+        feedLoader.classList.add('hidden');
+        if (snapshot.empty) {
+          feedVazio.classList.remove('hidden');
+          return;
+        }
+
+        snapshot.forEach(doc => {
+          const post = doc.data();
+          const id = doc.id;
+
+          let dataStr = 'Data inválida';
+          try {
+            const date = new Date(post.dataEvento);
+            if (!isNaN(date)) {
+              dataStr = date.toLocaleDateString('pt-BR', {
+                day: 'numeric', month: 'long', year: 'numeric'
+              }) + ' às ' + date.toLocaleTimeString('pt-BR', {
+                hour: '2-digit', minute: '2-digit'
+              });
+            }
+          } catch (e) {
+            console.warn('Erro ao formatar data:', post.dataEvento);
+          }
+
+          let mediaHtml = '';
+          if (post.media?.length === 1) {
+            const m = post.media[0];
+            mediaHtml = m.tipo === 'video'
+              ? `<video src="${m.url}" controls class="w-full rounded-lg mt-3 max-h-80"></video>`
+              : `<img src="${m.url}" class="w-full rounded-lg mt-3">`;
+          } else if (post.media?.length > 1) {
+            mediaHtml = '<div class="grid grid-cols-2 gap-2 mt-3">';
+            post.media.forEach(m => {
+              mediaHtml += m.tipo === 'video'
+                ? `<video src="${m.url}" controls class="w-full h-40 object-cover rounded"></video>`
+                : `<img src="${m.url}" class="w-full h-40 object-cover rounded">`;
+            });
+            mediaHtml += '</div>';
+          }
+
+          const el = document.createElement('div');
+          el.className = 'bg-white p-4 rounded-lg shadow-sm';
+          el.innerHTML = `
+            <button class="edit-btn float-right bg-blue-500 text-white w-8 h-8 rounded-full flex items-center justify-center text-sm" data-id="${id}">Edit</button>
+            <p class="font-semibold text-lg">${post.humor}</p>
+            <p class="text-sm text-gray-500">${dataStr}</p>
+            ${post.descricao ? `<p class="mt-2 text-gray-700 whitespace-pre-wrap">${post.descricao}</p>` : ''} 
+            ${mediaHtml}
+          `;
+          feedContainer.appendChild(el);
+        });
+
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+          btn.addEventListener('click', e => abrirModalEdicao(e.currentTarget.dataset.id));
+        });
+
+      } catch (error) {
+        console.error(error);
+        feedContainer.innerHTML = `<p class="text-red-500 text-center">Erro ao carregar.</p>`;
+      }
+    }
+
+    async function abrirModalEdicao(id) {
+      editErrorMessage.classList.add('hidden');
+      try {
+        const doc = await db.collection('posts').doc(id).get();
+        if (!doc.exists) {
+          await Swal.fire({
+            icon: 'error',
+            title: 'Post não encontrado',
+            text: 'Este evento não existe ou foi removido.',
+            confirmButtonText: 'OK'
+          });
+          return;
+        }
+        
+        const data = doc.data();
+        editPostId.value = id;
+        editDataEventoInput.value = data.dataEvento;
+        editHumorSelect.value = data.humor;
+        editTextoInput.value = data.descricao || '';
+        editMediaPreviewGrid.innerHTML = '';
+        
+        data.media?.forEach(m => {
+          const uniqueId = `media-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+          const div = document.createElement('div');
+          div.className = 'preview-thumbnail';
+          div.id = uniqueId;
+
+          const media = m.tipo === 'imagem' ? document.createElement('img') : document.createElement('video');
+          media.src = m.url;
+          if (media.tagName === 'VIDEO') media.muted = true;
+          div.appendChild(media);
+          
+          const btn = document.createElement('button');
+          btn.className = 'preview-remove-btn';
+          btn.innerHTML = '×';
+          btn.onclick = () => removerMidiaDoPost(id, m.path, uniqueId); 
+          div.appendChild(btn);
+          
+          editMediaPreviewGrid.appendChild(div);
+        });
+        
+        editModal.classList.remove('hidden');
+        setTimeout(() => editHumorSelect.focus(), 50);
+      } catch (error) {
+        console.error("Erro ao abrir edição: ", error);
+        editErrorMessage.textContent = "Não foi possível carregar o post.";
+        editErrorMessage.classList.remove('hidden');
+      }
+    }
+
+    cancelEditBtn.addEventListener('click', () => {
+      editModal.classList.add('hidden');
+      editErrorMessage.classList.add('hidden'); 
+    });
+
+    saveEditBtn.addEventListener('click', async () => {
+      const id = editPostId.value;
+      if (!id) return;
+
+      saveEditBtn.disabled = true;
+      saveEditBtn.textContent = "Salvando...";
+      editErrorMessage.classList.add('hidden');
+      try {
+        await db.collection('posts').doc(id).update({
+          dataEvento: editDataEventoInput.value,
+          humor: editHumorSelect.value,
+          descricao: editTextoInput.value.trim(),
+          dataEdicao: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        
+        editModal.classList.add('hidden');
+        carregarFeed(auth.currentUser.uid);
+      
+      } catch (error) {
+        console.error("Erro ao salvar: ", error);
+        editErrorMessage.textContent = "Falha ao salvar alterações.";
+        editErrorMessage.classList.remove('hidden');
+      } finally {
+        saveEditBtn.disabled = false;
+        saveEditBtn.textContent = "Salvar";
+      }
+    });
+
+    deletePostBtn.addEventListener('click', async () => {
+      const result = await Swal.fire({
+        title: 'Excluir evento?',
+        text: 'Esta ação não pode ser desfeita!',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Sim, excluir',
+        cancelButtonText: 'Cancelar'
+      });
+
+      if (!result.isConfirmed) return;
+
+      const id = editPostId.value;
+      if (!id) return;
+      
+      deletePostBtn.disabled = true;
+      deletePostBtn.textContent = "Excluindo...";
+      editErrorMessage.classList.add('hidden');
+      try {
+        const doc = await db.collection('posts').doc(id).get();
+        const data = doc.data();
+
+        if (data.media && data.media.length > 0) {
+          const deletePromises = data.media.map(m => {
+            if (m.path) return storage.ref(m.path).delete();
+            return Promise.resolve();
+          });
+          await Promise.all(deletePromises);
+        }
+
+        await db.collection('posts').doc(id).delete();
+        
+        editModal.classList.add('hidden');
+        carregarFeed(auth.currentUser.uid);
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Excluído!',
+          text: 'O evento foi removido com sucesso.',
+          timer: 1500,
+          showConfirmButton: false
+        });
+
+      } catch (error) {
+        console.error("Erro ao excluir: ", error);
+        editErrorMessage.textContent = "Falha ao excluir o post.";
+        editErrorMessage.classList.remove('hidden');
+      } finally {
+        deletePostBtn.disabled = false;
+        deletePostBtn.textContent = "Excluir";
+      }
+    });
+
+    async function removerMidiaDoPost(postId, path, elementId) {
+      const removeResult = await Swal.fire({
+        title: 'Remover mídia?',
+        text: 'A mídia será excluída permanentemente.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#f59e0b',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Remover',
+        cancelButtonText: 'Cancelar'
+      });
+
+      if (!removeResult.isConfirmed) return;
+
+      editErrorMessage.classList.add('hidden');
+      try {
+        await storage.ref(path).delete();
+        const docRef = db.collection('posts').doc(postId);
+        const doc = await docRef.get();
+        const data = doc.data();
+        const updatedMediaArray = data.media.filter(m => m.path !== path);
+        await docRef.update({ media: updatedMediaArray });
+        document.getElementById(elementId)?.remove();
+        carregarFeed(auth.currentUser.uid);
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Removido!',
+          text: 'A mídia foi excluída.',
+          timer: 1200,
+          showConfirmButton: false
+        });
+      } catch (error) {
+        console.error("Erro ao remover mídia: ", error);
+        editErrorMessage.textContent = "Falha ao remover a mídia.";
+        editErrorMessage.classList.remove('hidden');
+      }
+    }
+  </script>
+</body>
+
+</html>
